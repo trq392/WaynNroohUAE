@@ -1,26 +1,29 @@
 
-name: Build UAE Android APK
+
+name: Build WaynNroohUAE Android APK
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Extract Android project
+      - name: Extract Android Project
         run: |
-          sudo apt-get update
-          sudo apt-get install -y unzip
-          mkdir project
-          unzip -q WaynNroohUAE-Android-Project.zip -d project
-          find project -name settings.gradle.kts -o -name settings.gradle
+          mkdir -p project
+          unzip -o WaynNroohUAE-Android-Project.zip -d project
+          echo "Android project extracted successfully"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -29,21 +32,27 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@v3
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Update Gradle Wrapper
-        run: |
-          sed -i 's/gradle-8\.7/gradle-8.9/g' project/WaynNroohUAE/gradle/wrapper/gradle-wrapper.properties
-
       - name: Build APK
-        run: |  
-          PROJECT_DIR=$(dirname "$(find project -name settings.gradle.kts -o -name settings.gradle | head -n 1)")
-          gradle -p "$PROJECT_DIR" assembleDebug
+        run: |
+          SETTINGS_FILE="$(find project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)"
+
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "ERROR: Android Gradle settings file not found"
+            exit 1
+          fi
+
+          PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
+
+          echo "Building project at: $PROJECT_DIR"
+
+          gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
